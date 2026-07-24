@@ -51,7 +51,7 @@ export default async function EnginePage({ params }) {
   searchParams.set('populate[engine_family]', 'true');
   searchParams.set('populate[articles]', 'true');
   searchParams.set('populate[special_versions]', 'true');
-  searchParams.set('populate[engine_versions][populate][model_codes][populate][generation][populate][series]', 'true');
+  searchParams.set('populate[engine_versions][populate][model_codes][populate]', '*');
 
   const url = `${process.env.NEXT_PUBLIC_API_URL}/api/engines?${searchParams.toString()}`;
 
@@ -158,14 +158,6 @@ export default async function EnginePage({ params }) {
   const versions = engine.engine_versions || [];
   const hasVersions = versions.length > 0;
 
-  const translateFuel = (type) => {
-    if (lang === 'ru') {
-      if (type === 'petrol') return 'Бензин';
-      if (type === 'diesel') return 'Дизель';
-    }
-    return type;
-  };
-
   return (
     <>
       <div className="max-w-5xl mx-auto px-4 py-10">
@@ -222,7 +214,7 @@ export default async function EnginePage({ params }) {
         </div>
 
         {/* Применяемость */}
-        {seriesMap.size > 0 && (
+        {seriesMap.size > 0 ? (
           <div className="mt-10">
             <h2 className="section-title">{lang === 'ru' ? 'Применяемость' : 'Applications'}</h2>
             <div className="space-y-8">
@@ -257,6 +249,13 @@ export default async function EnginePage({ params }) {
                 </div>
               ))}
             </div>
+          </div>
+        ) : (
+          <div className="mt-10">
+            <h2 className="section-title">{lang === 'ru' ? 'Применяемость' : 'Applications'}</h2>
+            <p className="text-gray-400 text-sm">
+              {lang === 'ru' ? 'Нет данных о применяемости.' : 'No application data.'}
+            </p>
           </div>
         )}
 
