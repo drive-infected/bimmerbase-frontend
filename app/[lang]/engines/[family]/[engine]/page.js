@@ -50,7 +50,6 @@ export default async function EnginePage({ params }) {
   searchParams.set('filters[slug][$eq]', engineSlug);
   searchParams.set('populate[engine_family]', 'true');
   searchParams.set('populate[articles]', 'true');
-  searchParams.set('populate[special_versions]', 'true');
   searchParams.set('populate[engine_versions][populate][model_codes][populate]', '*');
 
   const url = `${process.env.NEXT_PUBLIC_API_URL}/api/engines?${searchParams.toString()}`;
