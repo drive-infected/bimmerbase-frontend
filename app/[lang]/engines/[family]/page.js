@@ -62,7 +62,7 @@ export default async function EngineFamilyPage({ params }) {
   const famSearchParams = new URLSearchParams();
   famSearchParams.set('locale', lang);
   famSearchParams.set('filters[slug][$eq]', family);
-  famSearchParams.set('populate[engines][populate][engine_versions][populate][model_codes][populate][generation][populate][series]', 'true');
+  famSearchParams.set('populate[engines][populate][engine_versions]', 'true'); // достаточно версий
   famSearchParams.set('populate[articles]', 'true');
   famSearchParams.set('populate[image]', 'true');
   famSearchParams.set('populate[predecessor]', 'true');
@@ -88,40 +88,7 @@ export default async function EngineFamilyPage({ params }) {
     );
   }
 
-  // Собираем все model_codes из всех engine_versions всех engines
-  const modelCodes = [];
-  (fam.engines || []).forEach(engine => {
-    (engine.engine_versions || []).forEach(version => {
-      (version.model_codes || []).forEach(mc => {
-        modelCodes.push(mc);
-      });
-    });
-  });
-
-  // Группировка по сериям и поколениям
-  const seriesMap = new Map();
-  modelCodes.forEach(mc => {
-    if (!mc.generation || !mc.generation.series) return;
-    const gen = mc.generation;
-    const series = gen.series;
-    if (!seriesMap.has(series.slug)) {
-      seriesMap.set(series.slug, {
-        title: series.title,
-        slug: series.slug,
-        generations: new Map(),
-      });
-    }
-    const seriesEntry = seriesMap.get(series.slug);
-    if (!seriesEntry.generations.has(gen.slug)) {
-      seriesEntry.generations.set(gen.slug, {
-        title: gen.title,
-        slug: gen.slug,
-        modelCodes: [],
-      });
-    }
-    seriesEntry.generations.get(gen.slug).modelCodes.push(mc);
-  });
-
+  // Применяемость пока не загружаем, будет позже
   const engines = (fam.engines || []).sort((a, b) => {
     if (a.displacement_cc !== b.displacement_cc) return (a.displacement_cc || 0) - (b.displacement_cc || 0);
     return (a.title || '').localeCompare(b.title || '');
@@ -161,6 +128,7 @@ export default async function EngineFamilyPage({ params }) {
   };
 
   const featuresHtml = fam.features ? renderRichText(fam.features) : null;
+  const descriptionHtml = fam.description ? renderRichText(fam.description) : null;
   const tuHtml = fam.technical_update ? renderRichText(fam.technical_update) : null;
 
   return (
@@ -170,7 +138,7 @@ export default async function EngineFamilyPage({ params }) {
           ← {lang === 'ru' ? 'Двигатели' : 'Engines'}
         </a>
 
-        {/* Шапка */}
+        {/* Шапка – теперь features наверху, описание перенесено в таб */}
         <div className="flex flex-col md:flex-row gap-8 mt-4">
           <div className="md:w-1/3 flex-shrink-0 relative">
             <OptimizedImage
@@ -226,21 +194,20 @@ export default async function EngineFamilyPage({ params }) {
               )}
             </div>
 
-            {fam.description && (
+            {featuresHtml && (
               <div className="mt-4 rich-text text-gray-700 leading-relaxed">
-                <div dangerouslySetInnerHTML={{ __html: renderRichText(fam.description) }} />
+                <div dangerouslySetInnerHTML={{ __html: featuresHtml }} />
               </div>
             )}
           </div>
         </div>
 
-        {/* Табы */}
+        {/* Табы – description, модификации, применяемость, TU */}
         <FamilyTabs
           lang={lang}
-          featuresHtml={featuresHtml}
+          descriptionHtml={descriptionHtml}
           technicalUpdateHtml={tuHtml}
           engines={engines}
-          seriesMap={seriesMap}
           familySlug={fam.slug}
         />
 

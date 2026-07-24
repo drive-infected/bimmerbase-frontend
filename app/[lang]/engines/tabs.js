@@ -9,9 +9,11 @@ export default function EngineTabs({ lang, petrolFamilies, dieselFamilies }) {
 
   const grouped = {};
   families.forEach(family => {
-    const config = family.engine_type === 'Inline'
-      ? (lang === 'ru' ? 'Рядный' : 'Inline') + ' ' + family.cylinders
-      : family.engine_type + family.cylinders;
+    const config = family.configuration === 'inline'
+      ? (lang === 'ru' ? 'Рядный' : 'Inline') + ' ' + family.cylinder_count
+      : family.configuration === 'v'
+      ? `V${family.cylinder_count}`
+      : family.configuration + family.cylinder_count;
     if (!grouped[config]) grouped[config] = [];
     grouped[config].push(family);
   });
@@ -38,22 +40,18 @@ export default function EngineTabs({ lang, petrolFamilies, dieselFamilies }) {
           <h2 className="text-lg font-semibold text-gray-700 mb-4">{config}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {familiesInGroup.map(family => (
-              <a
-                key={family.id}
-                href={`/${lang}/engines/${family.slug}`}
-                className="card-link flex flex-col overflow-hidden group !p-0" // убираем стандартные padding карточки
-              >
+              <a key={family.id} href={`/${lang}/engines/${family.slug}`} className="card-link flex flex-col overflow-hidden group !p-0">
                 <div className="h-56 relative flex-shrink-0">
                   <OptimizedImage
                     image={family.image}
-                    alt={family.code}
+                    alt={family.title}
                     fill
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                   />
                 </div>
                 <div className="px-4 pb-4 pt-3 flex flex-col flex-1">
-                  <span className="card-title text-lg">{family.code}</span>
+                  <span className="card-title text-lg">{family.title}</span>
                   <div className="mt-auto text-xs text-gray-400 pt-2">
                     {family.production_start?.substring(0, 4)}–{family.production_end?.substring(0, 4)}
                   </div>

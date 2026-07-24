@@ -50,7 +50,7 @@ export default async function EnginePage({ params }) {
   searchParams.set('filters[slug][$eq]', engineSlug);
   searchParams.set('populate[engine_family]', 'true');
   searchParams.set('populate[articles]', 'true');
-  searchParams.set('populate[engine_versions][populate][model_codes][populate]', '*');
+  searchParams.set('populate[engine_versions]', 'true'); // убрали model_codes пока
 
   const url = `${process.env.NEXT_PUBLIC_API_URL}/api/engines?${searchParams.toString()}`;
 
@@ -83,38 +83,6 @@ export default async function EnginePage({ params }) {
       </div>
     );
   }
-
-  // Собираем model_codes из всех версий
-  const modelCodes = [];
-  (engine.engine_versions || []).forEach(version => {
-    (version.model_codes || []).forEach(mc => {
-      modelCodes.push(mc);
-    });
-  });
-
-  // Группировка по сериям и поколениям
-  const seriesMap = new Map();
-  modelCodes.forEach(mc => {
-    if (!mc.generation || !mc.generation.series) return;
-    const gen = mc.generation;
-    const series = gen.series;
-    if (!seriesMap.has(series.slug)) {
-      seriesMap.set(series.slug, {
-        title: series.title,
-        slug: series.slug,
-        generations: new Map(),
-      });
-    }
-    const seriesEntry = seriesMap.get(series.slug);
-    if (!seriesEntry.generations.has(gen.slug)) {
-      seriesEntry.generations.set(gen.slug, {
-        title: gen.title,
-        slug: gen.slug,
-        modelCodes: [],
-      });
-    }
-    seriesEntry.generations.get(gen.slug).modelCodes.push(mc);
-  });
 
   const family = engine.engine_family;
   const relatedSections = getEngineSections(engine, lang);
@@ -198,7 +166,23 @@ export default async function EnginePage({ params }) {
                   ? 'У этого двигателя существует несколько версий'
                   : 'This engine has multiple versions'}
               </p>
-              <VersionsTable versions={versions} lang={lang} />
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {versions.map(ver => (
+                  <div key={ver.id} className="card !p-4">
+                    <h3 className="font-semibold text-base">{ver.title}</h3>
+                    <div className="text-sm text-gray-600 mt-2 space-y-1">
+                      <div>{ver.power_hp} hp • {ver.torque_nm} Nm</div>
+                      {ver.power_rpm && <div>{lang === 'ru' ? 'Макс. мощность при' : 'Max power at'} {ver.power_rpm} rpm</div>}
+                      {ver.torque_rpm && <div>{lang === 'ru' ? 'Макс. крутящий при' : 'Max torque at'} {ver.torque_rpm} rpm</div>}
+                      <div>{lang === 'ru' ? 'Степень сжатия' : 'Compression'}: {ver.compression_ratio || '—'}</div>
+                      <div>{lang === 'ru' ? 'Система питания' : 'Fuel system'}: {ver.fuel_system || '—'}</div>
+                      <div>ECU: {ver.ecu_code || '—'}</div>
+                      <div>{lang === 'ru' ? 'Рынок' : 'Market'}: {ver.market || '—'}</div>
+                      <div>{ver.production_start?.substring(0,4)}–{ver.production_end?.substring(0,4)}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mt-4">
@@ -212,51 +196,13 @@ export default async function EnginePage({ params }) {
           )}
         </div>
 
-        {/* Применяемость */}
-        {seriesMap.size > 0 ? (
-          <div className="mt-10">
-            <h2 className="section-title">{lang === 'ru' ? 'Применяемость' : 'Applications'}</h2>
-            <div className="space-y-8">
-              {Array.from(seriesMap.values()).map(series => (
-                <div key={series.slug}>
-                  <h3 className="text-xl font-semibold text-gray-800 mb-3">
-                    <a href={`/${lang}/models/${series.slug}`} className="text-blue-700 hover:underline">
-                      {series.title}
-                    </a>
-                  </h3>
-                  {Array.from(series.generations.values()).map(gen => (
-                    <div key={gen.slug} className="mb-4">
-                      <h4 className="text-lg font-medium text-gray-700 mb-2">
-                        <a href={`/${lang}/models/${series.slug}/${gen.slug}`} className="text-blue-600 hover:underline">
-                          {gen.title}
-                        </a>
-                      </h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {gen.modelCodes.map(mc => (
-                          <div key={mc.id} className="card !p-3">
-                            <span className="font-semibold text-sm">{mc.code}</span>
-                            <div className="text-xs text-gray-500 mt-1 space-y-0.5">
-                              {mc.body && <div>{mc.body.title}</div>}
-                              {mc.drivetrain && <div>{mc.drivetrain}</div>}
-                              {mc.market && <div>{mc.market.title}</div>}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="mt-10">
-            <h2 className="section-title">{lang === 'ru' ? 'Применяемость' : 'Applications'}</h2>
-            <p className="text-gray-400 text-sm">
-              {lang === 'ru' ? 'Нет данных о применяемости.' : 'No application data.'}
-            </p>
-          </div>
-        )}
+        {/* Применяемость (пока без Model Codes) */}
+        <div className="mt-10">
+          <h2 className="section-title">{lang === 'ru' ? 'Применяемость' : 'Applications'}</h2>
+          <p className="text-gray-400 text-sm">
+            {lang === 'ru' ? 'Нет данных о применяемости.' : 'No application data.'}
+          </p>
+        </div>
 
         <RelatedLinks sections={relatedSections} lang={lang} />
       </div>
@@ -272,45 +218,6 @@ export default async function EnginePage({ params }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
     </>
-  );
-}
-
-function VersionsTable({ versions, lang }) {
-  return (
-    <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm mt-4">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="bg-gray-50 border-b">
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Версия' : 'Version'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Мощность' : 'Power'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Крутящий момент' : 'Torque'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Обороты макс. мощности' : 'Power RPM'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Обороты макс. крутящего' : 'Torque RPM'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Степень сжатия' : 'Compression'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Система питания' : 'Fuel system'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'ЭБУ' : 'ECU'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Рынок' : 'Market'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Период' : 'Period'}</th>
-          </tr>
-        </thead>
-        <tbody className="bg-white">
-          {versions.map(ver => (
-            <tr key={ver.id} className="border-b last:border-none hover:bg-gray-50 transition-colors">
-              <td className="p-3 text-gray-700">{ver.title}</td>
-              <td className="p-3 text-gray-700">{ver.power_hp} hp</td>
-              <td className="p-3 text-gray-700">{ver.torque_nm} Nm</td>
-              <td className="p-3 text-gray-700">{ver.power_rpm || '—'}</td>
-              <td className="p-3 text-gray-700">{ver.torque_rpm || '—'}</td>
-              <td className="p-3 text-gray-700">{ver.compression_ratio || '—'}</td>
-              <td className="p-3 text-gray-700">{ver.fuel_system || '—'}</td>
-              <td className="p-3 text-gray-700">{ver.ecu_code || '—'}</td>
-              <td className="p-3 text-gray-700">{ver.market || '—'}</td>
-              <td className="p-3 text-gray-700">{ver.production_start && `${ver.production_start.substring(0,4)}–${ver.production_end?.substring(0,4)}`}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
 

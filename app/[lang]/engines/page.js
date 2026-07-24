@@ -33,14 +33,15 @@ export default async function EnginesListPage({ params }) {
   const { lang } = await params;
 
   const familiesRes = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/engine-families?locale=${lang}&populate=*&sort=code`,
+    `${process.env.NEXT_PUBLIC_API_URL}/api/engine-families?locale=${lang}&populate=*&sort=title`,
     { cache: 'no-store' }
   );
   const familiesData = await familiesRes.json();
   const families = familiesData.data || [];
 
-  const petrolFamilies = families.filter(f => f.fuel_type === 'Petrol');
-  const dieselFamilies = families.filter(f => f.fuel_type === 'Diesel');
+  // Теперь значения fuel_type: 'petrol' и 'diesel'
+  const petrolFamilies = families.filter(f => f.fuel_type === 'petrol');
+  const dieselFamilies = families.filter(f => f.fuel_type === 'diesel');
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-10">
