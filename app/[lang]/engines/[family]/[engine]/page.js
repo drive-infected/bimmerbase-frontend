@@ -50,7 +50,7 @@ export default async function EnginePage({ params }) {
   searchParams.set('filters[slug][$eq]', engineSlug);
   searchParams.set('populate[engine_family]', 'true');
   searchParams.set('populate[articles]', 'true');
-  searchParams.set('populate[engine_versions]', 'true'); // убрали model_codes пока
+  searchParams.set('populate[engine_versions]', 'true');
 
   const url = `${process.env.NEXT_PUBLIC_API_URL}/api/engines?${searchParams.toString()}`;
 
@@ -159,9 +159,21 @@ export default async function EnginePage({ params }) {
           <h2 className="section-title">
             {lang === 'ru' ? 'Характеристики и версии' : 'Specifications & Versions'}
           </h2>
-          {hasVersions ? (
+
+          {/* Общие характеристики (всегда) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mt-4">
+            {engine.displacement_cc && <SpecItem label={lang === 'ru' ? 'Объём' : 'Displacement'} value={`${engine.displacement_cc} cc`} />}
+            {engine.bore_mm && <SpecItem label={lang === 'ru' ? 'Диаметр × Ход' : 'Bore × Stroke'} value={`${engine.bore_mm} x ${engine.stroke_mm}`} />}
+            {engine.firing_order && <SpecItem label={lang === 'ru' ? 'Порядок зажигания' : 'Firing order'} value={engine.firing_order} />}
+            {engine.engine_mass_kg && <SpecItem label={lang === 'ru' ? 'Масса' : 'Mass'} value={`${engine.engine_mass_kg} kg`} />}
+            {engine.oil_capacity && <SpecItem label={lang === 'ru' ? 'Объём масла' : 'Oil capacity'} value={`${engine.oil_capacity} L`} />}
+            {engine.coolant_capacity && <SpecItem label={lang === 'ru' ? 'Объём ОЖ' : 'Coolant capacity'} value={`${engine.coolant_capacity} L`} />}
+          </div>
+
+          {/* Версии (если есть) */}
+          {hasVersions && (
             <>
-              <p className="text-sm text-gray-500 mt-1 mb-4">
+              <p className="text-sm text-gray-500 mt-4 mb-4">
                 {lang === 'ru'
                   ? 'У этого двигателя существует несколько версий'
                   : 'This engine has multiple versions'}
@@ -184,19 +196,10 @@ export default async function EnginePage({ params }) {
                 ))}
               </div>
             </>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mt-4">
-              {engine.displacement_cc && <SpecItem label={lang === 'ru' ? 'Объём' : 'Displacement'} value={`${engine.displacement_cc} cc`} />}
-              {engine.bore_mm && <SpecItem label={lang === 'ru' ? 'Диаметр × Ход' : 'Bore × Stroke'} value={`${engine.bore_mm} x ${engine.stroke_mm}`} />}
-              {engine.firing_order && <SpecItem label={lang === 'ru' ? 'Порядок зажигания' : 'Firing order'} value={engine.firing_order} />}
-              {engine.engine_mass_kg && <SpecItem label={lang === 'ru' ? 'Масса' : 'Mass'} value={`${engine.engine_mass_kg} kg`} />}
-              {engine.oil_capacity && <SpecItem label={lang === 'ru' ? 'Объём масла' : 'Oil capacity'} value={`${engine.oil_capacity} L`} />}
-              {engine.coolant_capacity && <SpecItem label={lang === 'ru' ? 'Объём ОЖ' : 'Coolant capacity'} value={`${engine.coolant_capacity} L`} />}
-            </div>
           )}
         </div>
 
-        {/* Применяемость (пока без Model Codes) */}
+        {/* Применяемость (пока пусто) */}
         <div className="mt-10">
           <h2 className="section-title">{lang === 'ru' ? 'Применяемость' : 'Applications'}</h2>
           <p className="text-gray-400 text-sm">
