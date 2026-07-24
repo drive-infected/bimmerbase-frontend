@@ -32,8 +32,8 @@ export async function generateMetadata({ params }) {
     return { title: lang === 'ru' ? 'Двигатель не найден – BimmerBase' : 'Engine not found – BimmerBase' };
   }
 
-  const title = `${fam.code} – ${lang === 'ru' ? 'двигатель BMW' : 'BMW engine'} – BimmerBase`;
-  const descriptionText = blocksToText(fam.description).substring(0, 160) || `${fam.code} – ${lang === 'ru' ? 'двигатель BMW' : 'BMW engine'}`;
+  const title = `${fam.title} – ${lang === 'ru' ? 'двигатель BMW' : 'BMW engine'} – BimmerBase`;
+  const descriptionText = blocksToText(fam.description).substring(0, 160) || `${fam.title} – ${lang === 'ru' ? 'двигатель BMW' : 'BMW engine'}`;
 
   return {
     title,
@@ -62,7 +62,7 @@ export default async function EngineFamilyPage({ params }) {
   const famSearchParams = new URLSearchParams();
   famSearchParams.set('locale', lang);
   famSearchParams.set('filters[slug][$eq]', family);
-  famSearchParams.set('populate[engines]', 'true');
+  famSearchParams.set('populate[engines][populate][engine_versions][populate][model_codes][populate][generation][populate][series]', 'true');
   famSearchParams.set('populate[articles]', 'true');
   famSearchParams.set('populate[image]', 'true');
   famSearchParams.set('populate[predecessor]', 'true');
@@ -88,29 +88,21 @@ export default async function EngineFamilyPage({ params }) {
     );
   }
 
-  // Получаем модификации автомобилей для применяемости
-  const enginesForFamily = fam.engines || [];
-  let vehicleModifications = [];
-  try {
-    const modPromises = enginesForFamily.map(async (eng) => {
-      const modRes = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/modifications?filters[engines][documentId][$eq]=${eng.documentId}&populate=generation.series&populate=markets`,
-        { cache: 'no-store' }
-      );
-      const modData = await modRes.json();
-      return modData.data || [];
+  // Собираем все model_codes из всех engine_versions всех engines
+  const modelCodes = [];
+  (fam.engines || []).forEach(engine => {
+    (engine.engine_versions || []).forEach(version => {
+      (version.model_codes || []).forEach(mc => {
+        modelCodes.push(mc);
+      });
     });
-    const results = await Promise.all(modPromises);
-    vehicleModifications = results.flat();
-  } catch (e) {
-    console.error('Failed to load modifications', e);
-  }
+  });
 
-  // Группировка: series -> generation -> modifications
+  // Группировка по сериям и поколениям
   const seriesMap = new Map();
-  vehicleModifications.forEach(mod => {
-    if (!mod.generation || !mod.generation.series) return;
-    const gen = mod.generation;
+  modelCodes.forEach(mc => {
+    if (!mc.generation || !mc.generation.series) return;
+    const gen = mc.generation;
     const series = gen.series;
     if (!seriesMap.has(series.slug)) {
       seriesMap.set(series.slug, {
@@ -124,15 +116,15 @@ export default async function EngineFamilyPage({ params }) {
       seriesEntry.generations.set(gen.slug, {
         title: gen.title,
         slug: gen.slug,
-        modifications: [],
+        modelCodes: [],
       });
     }
-    seriesEntry.generations.get(gen.slug).modifications.push(mod);
+    seriesEntry.generations.get(gen.slug).modelCodes.push(mc);
   });
 
   const engines = (fam.engines || []).sort((a, b) => {
-    if (a.displacement !== b.displacement) return (a.displacement || 0) - (b.displacement || 0);
-    return (a.index || '').localeCompare(b.index || '');
+    if (a.displacement_cc !== b.displacement_cc) return (a.displacement_cc || 0) - (b.displacement_cc || 0);
+    return (a.title || '').localeCompare(b.title || '');
   });
 
   const articles = (fam.articles || []).filter((a) => a.locale === lang);
@@ -151,21 +143,21 @@ export default async function EngineFamilyPage({ params }) {
       {
         '@type': 'ListItem',
         position: 2,
-        name: fam.code,
+        name: fam.title,
       },
     ],
   };
 
-  const engineDescription = blocksToText(fam.description).substring(0, 500) || `${fam.code} engine`;
+  const engineDescription = blocksToText(fam.description).substring(0, 500) || `${fam.title} engine`;
   const engineSchema = {
     '@context': 'https://schema.org',
     '@type': 'EngineSpecification',
-    name: fam.code,
+    name: fam.title,
     description: engineDescription,
     fuelType: fam.fuel_type,
-    engineDisplacement: fam.cylinders ? `${fam.cylinders} cyl` : undefined,
-    ...(fam.predecessor && { predecessorOf: { '@type': 'EngineSpecification', name: fam.predecessor.code } }),
-    ...(fam.successor && { successorOf: { '@type': 'EngineSpecification', name: fam.successor.code } }),
+    engineDisplacement: fam.cylinder_count ? `${fam.cylinder_count} cyl` : undefined,
+    ...(fam.predecessor && { predecessorOf: { '@type': 'EngineSpecification', name: fam.predecessor.title } }),
+    ...(fam.successor && { successorOf: { '@type': 'EngineSpecification', name: fam.successor.title } }),
   };
 
   const featuresHtml = fam.features ? renderRichText(fam.features) : null;
@@ -183,7 +175,7 @@ export default async function EngineFamilyPage({ params }) {
           <div className="md:w-1/3 flex-shrink-0 relative">
             <OptimizedImage
               image={fam.image}
-              alt={fam.code}
+              alt={fam.title}
               width={400}
               height={300}
               className="w-full h-auto rounded-lg shadow-md object-contain"
@@ -192,20 +184,22 @@ export default async function EngineFamilyPage({ params }) {
           </div>
           <div className="flex-1">
             <h1 className="text-4xl font-bold mt-2">
-              <span className="text-[#0066B1]">{fam.code}</span>
+              <span className="text-[#0066B1]">{fam.title}</span>
             </h1>
             <div className="flex flex-wrap gap-2 mt-3 text-sm text-gray-500">
               <span>{fam.production_start?.substring(0, 4)}–{fam.production_end?.substring(0, 4)}</span>
               <span>•</span>
-              <span>{fam.cylinders} cyl</span>
+              <span>{fam.cylinder_count} cyl</span>
               <span>•</span>
               <span>
-                {fam.layout === 'Longitudinal'
-                  ? lang === 'ru' ? 'Продольное' : 'Longitudinal'
-                  : lang === 'ru' ? 'Поперечное' : 'Transverse'}
+                {fam.configuration === 'inline'
+                  ? (lang === 'ru' ? 'Рядный' : 'Inline')
+                  : fam.configuration === 'v'
+                  ? `V${fam.cylinder_count}`
+                  : fam.configuration}
               </span>
               <span>•</span>
-              <span>{fam.head_material} / {fam.block_material}</span>
+              <span>{fam.head_material === 'aluminium' ? 'Al' : fam.head_material} / {fam.block_material === 'aluminium' ? 'Al' : fam.block_material}</span>
             </div>
 
             <div className="flex flex-wrap gap-x-6 gap-y-1 mt-2 text-sm">
@@ -215,7 +209,7 @@ export default async function EngineFamilyPage({ params }) {
                     {lang === 'ru' ? '← Предшественник' : '← Predecessor'}:{' '}
                   </span>
                   <a href={`/${lang}/engines/${fam.predecessor.slug}`} className="text-blue-700 hover:underline">
-                    {fam.predecessor.code}
+                    {fam.predecessor.title}
                   </a>
                 </div>
               )}
@@ -225,7 +219,7 @@ export default async function EngineFamilyPage({ params }) {
                     {lang === 'ru' ? 'Преемник' : 'Successor'}:{' '}
                   </span>
                   <a href={`/${lang}/engines/${fam.successor.slug}`} className="text-blue-700 hover:underline">
-                    {fam.successor.code}
+                    {fam.successor.title}
                   </a>
                   {' →'}
                 </div>

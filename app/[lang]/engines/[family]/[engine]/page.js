@@ -18,8 +18,8 @@ export async function generateMetadata({ params }) {
     return { title: lang === 'ru' ? 'Двигатель не найден – BimmerBase' : 'Engine not found – BimmerBase' };
   }
 
-  const title = `${lang === 'ru' ? 'Двигатель' : 'Engine'} ${eng.index} – ${eng.engine_family?.code || ''} – BimmerBase`;
-  const description = `${eng.index} (${eng.engine_family?.code || ''}) – ${eng.displacement} cc, ${eng.power_hp} hp, ${eng.torque_nm} Nm. ${lang === 'ru' ? 'Характеристики, обслуживание, применяемость.' : 'Specifications, maintenance, applications.'}`.substring(0, 160);
+  const title = `${lang === 'ru' ? 'Двигатель' : 'Engine'} ${eng.title} – ${eng.engine_family?.title || ''} – BimmerBase`;
+  const description = `${eng.title} (${eng.engine_family?.title || ''}) – ${eng.displacement_cc} cc. ${lang === 'ru' ? 'Характеристики, обслуживание, применяемость.' : 'Specifications, maintenance, applications.'}`.substring(0, 160);
 
   return {
     title,
@@ -51,7 +51,7 @@ export default async function EnginePage({ params }) {
   searchParams.set('populate[engine_family]', 'true');
   searchParams.set('populate[articles]', 'true');
   searchParams.set('populate[special_versions]', 'true');
-  searchParams.set('populate[engine_versions]', 'true');
+  searchParams.set('populate[engine_versions][populate][model_codes][populate][generation][populate][series]', 'true');
 
   const url = `${process.env.NEXT_PUBLIC_API_URL}/api/engines?${searchParams.toString()}`;
 
@@ -85,24 +85,19 @@ export default async function EnginePage({ params }) {
     );
   }
 
-  // Получаем модификации автомобилей с рынками
-  let vehicleModifications = [];
-  try {
-    const modRes = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/api/modifications?filters[engines][documentId][$eq]=${engine.documentId}&populate=generation.series&populate=markets`,
-      { cache: 'no-store' }
-    );
-    const modData = await modRes.json();
-    vehicleModifications = modData.data || [];
-  } catch (e) {
-    console.error('Failed to load modifications', e);
-  }
+  // Собираем model_codes из всех версий
+  const modelCodes = [];
+  (engine.engine_versions || []).forEach(version => {
+    (version.model_codes || []).forEach(mc => {
+      modelCodes.push(mc);
+    });
+  });
 
-  // Группировка: series -> generation -> modifications
+  // Группировка по сериям и поколениям
   const seriesMap = new Map();
-  vehicleModifications.forEach(mod => {
-    if (!mod.generation || !mod.generation.series) return;
-    const gen = mod.generation;
+  modelCodes.forEach(mc => {
+    if (!mc.generation || !mc.generation.series) return;
+    const gen = mc.generation;
     const series = gen.series;
     if (!seriesMap.has(series.slug)) {
       seriesMap.set(series.slug, {
@@ -116,10 +111,10 @@ export default async function EnginePage({ params }) {
       seriesEntry.generations.set(gen.slug, {
         title: gen.title,
         slug: gen.slug,
-        modifications: [],
+        modelCodes: [],
       });
     }
-    seriesEntry.generations.get(gen.slug).modifications.push(mod);
+    seriesEntry.generations.get(gen.slug).modelCodes.push(mc);
   });
 
   const family = engine.engine_family;
@@ -129,13 +124,11 @@ export default async function EnginePage({ params }) {
   const engineSchema = {
     '@context': 'https://schema.org',
     '@type': 'EngineSpecification',
-    name: engine.index,
-    engineDisplacement: `${engine.displacement} cc`,
-    enginePower: `${engine.power_hp} hp`,
-    torque: `${engine.torque_nm} Nm`,
-    fuelType: engine.fuel_type,
+    name: engine.title,
+    engineDisplacement: `${engine.displacement_cc} cc`,
+    fuelType: family?.fuel_type,
     manufacturer: { '@type': 'Brand', name: 'BMW' },
-    ...(family && { model: family.code }),
+    ...(family && { model: family.title }),
   };
 
   const breadcrumbSchema = {
@@ -151,13 +144,13 @@ export default async function EnginePage({ params }) {
       family && {
         '@type': 'ListItem',
         position: 2,
-        name: family.code,
+        name: family.title,
         item: `${siteUrl}/${lang}/engines/${family.slug}`,
       },
       {
         '@type': 'ListItem',
         position: family ? 3 : 2,
-        name: engine.index,
+        name: engine.title,
       },
     ].filter(Boolean),
   };
@@ -167,8 +160,8 @@ export default async function EnginePage({ params }) {
 
   const translateFuel = (type) => {
     if (lang === 'ru') {
-      if (type === 'Petrol') return 'Бензин';
-      if (type === 'Diesel') return 'Дизель';
+      if (type === 'petrol') return 'Бензин';
+      if (type === 'diesel') return 'Дизель';
     }
     return type;
   };
@@ -184,21 +177,21 @@ export default async function EnginePage({ params }) {
             <>
               <span className="mx-2">/</span>
               <a href={`/${lang}/engines/${family.slug}`} className="text-blue-700 no-underline hover:underline">
-                {family.code}
+                {family.title}
               </a>
             </>
           )}
           <span className="mx-2">/</span>
-          <span className="text-gray-700">{engine.index}</span>
+          <span className="text-gray-700">{engine.title}</span>
         </nav>
 
         <h1 className="text-4xl font-bold mt-2">
           {lang === 'ru' ? 'Двигатель' : 'Engine'}{' '}
-          <span className="text-[#0066B1]">{engine.index}</span>
+          <span className="text-[#0066B1]">{engine.title}</span>
         </h1>
         {family && (
           <p className="text-gray-600 mt-2 text-lg">
-            {lang === 'ru' ? 'Семейство' : 'Family'}: {family.code} • {family.cylinders} cyl
+            {lang === 'ru' ? 'Семейство' : 'Family'}: {family.title} • {family.cylinder_count} cyl
           </p>
         )}
 
@@ -218,25 +211,11 @@ export default async function EnginePage({ params }) {
             </>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mt-4">
-              {engine.power_hp && <SpecItem label={lang === 'ru' ? 'Мощность' : 'Power'} value={`${engine.power_hp} hp`} />}
-              {engine.torque_nm && <SpecItem label={lang === 'ru' ? 'Крутящий момент' : 'Torque'} value={`${engine.torque_nm} Nm`} />}
-              {engine.displacement && <SpecItem label={lang === 'ru' ? 'Объём' : 'Displacement'} value={`${engine.displacement} cc`} />}
-              {engine.bore_stroke && <SpecItem label={lang === 'ru' ? 'Диаметр × Ход' : 'Bore × Stroke'} value={engine.bore_stroke} />}
-              {engine.compression_ratio && <SpecItem label={lang === 'ru' ? 'Степень сжатия' : 'Compression'} value={engine.compression_ratio} />}
-              {engine.valves_per_cylinder && <SpecItem label={lang === 'ru' ? 'Клапанов' : 'Valves'} value={engine.valves_per_cylinder} />}
-              {engine.max_rpm && <SpecItem label={lang === 'ru' ? 'Макс. обороты' : 'Max RPM'} value={`${engine.max_rpm} rpm`} />}
-              {engine.timing_drive && (
-                <SpecItem
-                  label={lang === 'ru' ? 'ГРМ' : 'Timing'}
-                  value={engine.timing_drive === 'Chain' ? (lang === 'ru' ? 'Цепь' : 'Chain') : (lang === 'ru' ? 'Ремень' : 'Belt')}
-                />
-              )}
-              {engine.vvt && <SpecItem label={lang === 'ru' ? 'Фазорегуляторы' : 'VVT'} value={engine.vvt} />}
-              {engine.injection && <SpecItem label={lang === 'ru' ? 'Впрыск' : 'Injection'} value={engine.injection} />}
-              {engine.ecu && <SpecItem label="ECU" value={engine.ecu} />}
-              {engine.oil_type && <SpecItem label={lang === 'ru' ? 'Масло' : 'Oil'} value={engine.oil_type} />}
+              {engine.displacement_cc && <SpecItem label={lang === 'ru' ? 'Объём' : 'Displacement'} value={`${engine.displacement_cc} cc`} />}
+              {engine.bore_mm && <SpecItem label={lang === 'ru' ? 'Диаметр × Ход' : 'Bore × Stroke'} value={`${engine.bore_mm} x ${engine.stroke_mm}`} />}
+              {engine.firing_order && <SpecItem label={lang === 'ru' ? 'Порядок зажигания' : 'Firing order'} value={engine.firing_order} />}
+              {engine.engine_mass_kg && <SpecItem label={lang === 'ru' ? 'Масса' : 'Mass'} value={`${engine.engine_mass_kg} kg`} />}
               {engine.oil_capacity && <SpecItem label={lang === 'ru' ? 'Объём масла' : 'Oil capacity'} value={`${engine.oil_capacity} L`} />}
-              {engine.coolant_type && <SpecItem label={lang === 'ru' ? 'Тип ОЖ' : 'Coolant type'} value={engine.coolant_type} />}
               {engine.coolant_capacity && <SpecItem label={lang === 'ru' ? 'Объём ОЖ' : 'Coolant capacity'} value={`${engine.coolant_capacity} L`} />}
             </div>
           )}
@@ -262,29 +241,13 @@ export default async function EnginePage({ params }) {
                         </a>
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {gen.modifications.map(mod => (
-                          <div key={mod.id} className="card">
-                            <div className="flex justify-between items-start gap-2">
-                              <span className="card-title !mb-0">{mod.title}</span>
-                              {mod.lci && (
-                                <span className={`card-badge ${mod.lci === 'LCI' ? 'card-badge-green' : 'card-badge-gray'}`}>
-                                  {mod.lci === 'LCI' ? 'LCI' : 'Pre-LCI'}
-                                </span>
-                              )}
-                            </div>
-                            <div className="card-text mt-2 space-y-1">
-                              {mod.power_hp && <div>{mod.power_hp} hp • {mod.torque_nm} Nm</div>}
-                              {mod.displacement && <div>{mod.displacement} cc</div>}
-                              <div>{translateFuel(mod.fuel_type)}</div>
-                              {mod.markets && mod.markets.length > 0 && (
-                                <div className="flex flex-wrap gap-1 mt-1">
-                                  {mod.markets.map(market => (
-                                    <span key={market.id} className="inline-block px-1.5 py-0.5 bg-gray-100 rounded text-xs text-gray-600">
-                                      {market.title}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
+                        {gen.modelCodes.map(mc => (
+                          <div key={mc.id} className="card !p-3">
+                            <span className="font-semibold text-sm">{mc.code}</span>
+                            <div className="text-xs text-gray-500 mt-1 space-y-0.5">
+                              {mc.body && <div>{mc.body.title}</div>}
+                              {mc.drivetrain && <div>{mc.drivetrain}</div>}
+                              {mc.market && <div>{mc.market.title}</div>}
                             </div>
                           </div>
                         ))}
@@ -323,25 +286,27 @@ function VersionsTable({ versions, lang }) {
             <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Версия' : 'Version'}</th>
             <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Мощность' : 'Power'}</th>
             <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Крутящий момент' : 'Torque'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Макс. обороты' : 'Max RPM'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Впрыск' : 'Injection'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Наддув' : 'Aspiration'}</th>
-            <th className="text-left p-3 font-medium text-gray-600">VVT</th>
-            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Масло' : 'Oil'}</th>
+            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Обороты макс. мощности' : 'Power RPM'}</th>
+            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Обороты макс. крутящего' : 'Torque RPM'}</th>
+            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Степень сжатия' : 'Compression'}</th>
+            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Система питания' : 'Fuel system'}</th>
+            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'ЭБУ' : 'ECU'}</th>
+            <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Рынок' : 'Market'}</th>
             <th className="text-left p-3 font-medium text-gray-600">{lang === 'ru' ? 'Период' : 'Period'}</th>
           </tr>
         </thead>
         <tbody className="bg-white">
           {versions.map(ver => (
             <tr key={ver.id} className="border-b last:border-none hover:bg-gray-50 transition-colors">
-              <td className="p-3 text-gray-700">{ver.slug || `${ver.engine?.index || ''} ${ver.power_hp}hp`}</td>
+              <td className="p-3 text-gray-700">{ver.title}</td>
               <td className="p-3 text-gray-700">{ver.power_hp} hp</td>
               <td className="p-3 text-gray-700">{ver.torque_nm} Nm</td>
-              <td className="p-3 text-gray-700">{ver.max_rpm || '—'}</td>
-              <td className="p-3 text-gray-700">{ver.injection || '—'}</td>
-              <td className="p-3 text-gray-700">{ver.aspiration || '—'}</td>
-              <td className="p-3 text-gray-700">{ver.vvt || '—'}</td>
-              <td className="p-3 text-gray-700">{ver.oil_type && `${ver.oil_type} (${ver.oil_capacity} L)`}</td>
+              <td className="p-3 text-gray-700">{ver.power_rpm || '—'}</td>
+              <td className="p-3 text-gray-700">{ver.torque_rpm || '—'}</td>
+              <td className="p-3 text-gray-700">{ver.compression_ratio || '—'}</td>
+              <td className="p-3 text-gray-700">{ver.fuel_system || '—'}</td>
+              <td className="p-3 text-gray-700">{ver.ecu_code || '—'}</td>
+              <td className="p-3 text-gray-700">{ver.market || '—'}</td>
               <td className="p-3 text-gray-700">{ver.production_start && `${ver.production_start.substring(0,4)}–${ver.production_end?.substring(0,4)}`}</td>
             </tr>
           ))}

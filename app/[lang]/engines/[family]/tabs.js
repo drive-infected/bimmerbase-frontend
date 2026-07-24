@@ -12,8 +12,8 @@ export default function FamilyTabs({ lang, featuresHtml, technicalUpdateHtml, en
 
   const translateFuel = (type) => {
     if (lang === 'ru') {
-      if (type === 'Petrol') return 'Бензин';
-      if (type === 'Diesel') return 'Дизель';
+      if (type === 'petrol') return 'Бензин';
+      if (type === 'diesel') return 'Дизель';
     }
     return type;
   };
@@ -60,10 +60,9 @@ export default function FamilyTabs({ lang, featuresHtml, technicalUpdateHtml, en
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {engines.map(engine => (
             <a key={engine.id} href={`/${lang}/engines/${familySlug}/${engine.slug}`} className="card-link">
-              <span className="card-title">{engine.index}</span>
+              <span className="card-title">{engine.title}</span>
               <div className="card-text mt-2 space-y-1 text-sm">
-                {engine.power_hp && <div>{engine.power_hp} hp • {engine.displacement} cc</div>}
-                {engine.fuel_type && <div className="text-xs text-gray-400">{translateFuel(engine.fuel_type)}</div>}
+                {engine.displacement_cc && <div>{engine.displacement_cc} cc</div>}
               </div>
             </a>
           ))}
@@ -87,29 +86,13 @@ export default function FamilyTabs({ lang, featuresHtml, technicalUpdateHtml, en
                     </a>
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {gen.modifications.map(mod => (
-                      <div key={mod.id} className="card">
-                        <div className="flex justify-between items-start gap-2">
-                          <span className="card-title !mb-0">{mod.title}</span>
-                          {mod.lci && (
-                            <span className={`card-badge ${mod.lci === 'LCI' ? 'card-badge-green' : 'card-badge-gray'}`}>
-                              {mod.lci === 'LCI' ? 'LCI' : 'Pre-LCI'}
-                            </span>
-                          )}
-                        </div>
-                        <div className="card-text mt-2 space-y-1">
-                          {mod.power_hp && <div>{mod.power_hp} hp • {mod.torque_nm} Nm</div>}
-                          {mod.displacement && <div>{mod.displacement} cc</div>}
-                          <div>{translateFuel(mod.fuel_type)}</div>
-                          {mod.markets && mod.markets.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {mod.markets.map(market => (
-                                <span key={market.id} className="inline-block px-1.5 py-0.5 bg-gray-100 rounded text-xs text-gray-600">
-                                  {market.title}
-                                </span>
-                              ))}
-                            </div>
-                          )}
+                    {gen.modelCodes.map(mc => (
+                      <div key={mc.id} className="card !p-3">
+                        <span className="font-semibold text-sm">{mc.code}</span>
+                        <div className="text-xs text-gray-500 mt-1 space-y-0.5">
+                          {mc.body && <div>{mc.body.title}</div>}
+                          {mc.drivetrain && <div>{mc.drivetrain}</div>}
+                          {mc.market && <div>{mc.market.title}</div>}
                         </div>
                       </div>
                     ))}
