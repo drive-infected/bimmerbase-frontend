@@ -225,9 +225,9 @@ export default function Tabs({ lang, gen, engines, modifications, specialVersion
                 {specialVersions.map((sv) => (
                   <a key={sv.id} href={`/${lang}/special-versions/${sv.special_version_category?.slug || 'other'}/${sv.slug}`} className="card-link">
                     <span className="card-title">{sv.title}</span>
-                    {sv.engine && (
+                    {sv.power_hp && (
                       <div className="card-text mt-2 space-y-1">
-                        <div>{sv.engine.title}{sv.power_hp && ` • ${sv.power_hp} hp`}</div>
+                        <div>{sv.power_hp} hp</div>
                       </div>
                     )}
                     <div className="card-text text-xs mt-1">

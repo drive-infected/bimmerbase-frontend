@@ -121,7 +121,6 @@ export default async function GenerationPage({ params }) {
   searchParams.set('populate[series]', 'true');
   searchParams.set('populate[modifications]', 'true');
   searchParams.set('populate[special_versions][populate][special_version_category]', 'true');
-  searchParams.set('populate[special_versions][populate][engine]', 'true');
   searchParams.set('populate[articles]', 'true');
   searchParams.set('populate[image]', 'true');
 
