@@ -60,25 +60,25 @@ function translateFuelType(type, lang) {
   return type;
 }
 
-export default function Tabs({ lang, gen, modifications, specialVersions, modelCodes }) {
+export default function Tabs({ lang, gen, engines, modifications, specialVersions, modelCodes }) {
   const [activeTab, setActiveTab] = useState('main');
 
-  const enginesWithFamily = gen?.engines || [];
   const familyMap = {};
-  enginesWithFamily.forEach((engine) => {
+  engines.forEach((engine) => {
     const fam = engine.engine_family;
     if (fam && !familyMap[fam.slug]) {
       familyMap[fam.slug] = fam;
     }
   });
-  const families = Object.values(familyMap).sort((a, b) => (a.code || '').localeCompare(b.code || ''));
+  const families = Object.values(familyMap).sort((a, b) => (a.title || '').localeCompare(b.title || ''));
 
   const groupedFamilies = {};
   families.forEach((family) => {
     const fuel = family.fuel_type;
-    const config = family.engine_type === 'Inline'
-      ? (lang === 'ru' ? 'Рядный' : 'Inline') + ' ' + family.cylinders
-      : family.engine_type + family.cylinders;
+    const configurations = lang === 'ru'
+      ? { inline: 'Рядный', v: 'V', flat: 'Оппозитный' }
+      : { inline: 'Inline', v: 'V', flat: 'Flat' };
+    const config = [configurations[family.configuration], family.cylinder_count].filter(Boolean).join(' ');
     if (!groupedFamilies[fuel]) groupedFamilies[fuel] = {};
     if (!groupedFamilies[fuel][config]) groupedFamilies[fuel][config] = [];
     groupedFamilies[fuel][config].push(family);
@@ -150,14 +150,14 @@ export default function Tabs({ lang, gen, modifications, specialVersions, modelC
           )}
           {Object.entries(groupedFamilies)
             .sort(([a], [b]) => {
-              if (a === 'Petrol') return -1;
-              if (b === 'Petrol') return 1;
+              if (a === 'petrol') return -1;
+              if (b === 'petrol') return 1;
               return 0;
             })
             .map(([fuel, configs]) => (
               <div key={fuel}>
                 <h2 className="section-title mb-4">
-                  {fuel === 'Petrol'
+                  {fuel === 'petrol'
                     ? lang === 'ru' ? 'Бензиновые' : 'Petrol'
                     : lang === 'ru' ? 'Дизельные' : 'Diesel'}
                 </h2>
@@ -167,11 +167,11 @@ export default function Tabs({ lang, gen, modifications, specialVersions, modelC
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                       {familiesInConfig.map((family) => (
                         <a key={family.slug} href={`/${lang}/engines/${family.slug}`} className="card-link">
-                          <span className="card-title">{family.code}</span>
+                          <span className="card-title">{family.title}</span>
                           <div className="card-text mt-2 space-y-1">
                             <div>
-                              {family.cylinders} cyl •{' '}
-                              {family.layout === 'Longitudinal'
+                              {family.cylinder_count} cyl •{' '}
+                              {family.layout === 'longitudinal'
                                 ? lang === 'ru' ? 'Продольное' : 'Longitudinal'
                                 : lang === 'ru' ? 'Поперечное' : 'Transverse'}
                             </div>
@@ -208,9 +208,7 @@ export default function Tabs({ lang, gen, modifications, specialVersions, modelC
                     </div>
                     <div className="card-text mt-2 space-y-1">
                       <div>{translateFuelType(mod.fuel_type, lang)}</div>
-                      {mod.engines?.length > 0 && (
-                        <div>{mod.engines[0].index} • {mod.engines[0].displacement} cc</div>
-                      )}
+                      {mod.displacement && <div>{mod.displacement} cc</div>}
                       {mod.acceleration_0_100 && <div>0–100: {mod.acceleration_0_100} s</div>}
                       {mod.max_speed && <div>{lang === 'ru' ? 'Макс. скорость' : 'Max speed'}: {mod.max_speed} km/h</div>}
                     </div>
@@ -229,7 +227,7 @@ export default function Tabs({ lang, gen, modifications, specialVersions, modelC
                     <span className="card-title">{sv.title}</span>
                     {sv.engine && (
                       <div className="card-text mt-2 space-y-1">
-                        <div>{sv.engine.index} • {sv.engine.power_hp} hp</div>
+                        <div>{sv.engine.title}{sv.power_hp && ` • ${sv.power_hp} hp`}</div>
                       </div>
                     )}
                     <div className="card-text text-xs mt-1">
@@ -279,8 +277,8 @@ export default function Tabs({ lang, gen, modifications, specialVersions, modelC
                             : mc.body.title)
                         : '—'}
                     </td>
-                    <td className="p-3 text-gray-700">{mc.engine?.index || '—'}</td>
-                    <td className="p-3 text-gray-700">{mc.engine?.power_hp ? `${mc.engine.power_hp} hp` : '—'}</td>
+                    <td className="p-3 text-gray-700">{mc.engine_versions?.map(v => v.engine?.title || '—').join(' / ') || '—'}</td>
+                    <td className="p-3 text-gray-700">{mc.engine_versions?.map(v => v.power_hp ? `${v.power_hp} hp` : '—').join(' / ') || '—'}</td>
                     <td className="p-3 text-gray-700">
                       {mc.drivetrain
                         ? (lang === 'ru'
@@ -289,10 +287,10 @@ export default function Tabs({ lang, gen, modifications, specialVersions, modelC
                         : '—'}
                     </td>
                     <td className="p-3 text-gray-700">
-                      {mc.steering?.code
+                      {mc.steering
                         ? (lang === 'ru'
-                            ? { 'LHD': 'Левый', 'RHD': 'Правый' }[mc.steering.code] || mc.steering.code
-                            : mc.steering.code)
+                            ? { 'LHD': 'Левый', 'RHD': 'Правый' }[mc.steering] || mc.steering
+                            : mc.steering)
                         : '—'}
                     </td>
                     <td className="p-3 text-gray-700">

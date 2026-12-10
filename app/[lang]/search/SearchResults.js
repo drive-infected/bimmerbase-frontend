@@ -44,8 +44,9 @@ export default function SearchResults({ lang }) {
 
       // Поиск по двигателям
       const engRes = await fetch(
-        `${API_URL}/api/engines?locale=${lang}&filters[index][$containsi]=${encodeURIComponent(searchQuery)}&populate=*&pagination[limit]=5`
+        `${API_URL}/api/engines?filters[title][$containsi]=${encodeURIComponent(searchQuery)}&populate[engine_family][fields][0]=slug&pagination[limit]=5`
       );
+      if (!engRes.ok) throw new Error(`Engine search failed (${engRes.status})`);
       const engData = await engRes.json();
       allResults.engine = (engData.data || []).map((h) => ({ ...h, _type: 'engine' }));
 
