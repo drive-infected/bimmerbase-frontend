@@ -1,5 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async redirects() {
+    return [{
+      source: '/:lang(ru|en)/:section(auth|garage|profile)/:path*',
+      destination: '/:lang/models',
+      permanent: false,
+    }];
+  },
   images: {
     remotePatterns: [
       {
