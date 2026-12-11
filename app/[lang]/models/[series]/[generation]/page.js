@@ -55,12 +55,12 @@ export async function generateMetadata({ params }) {
     'filters[slug][$eq]': generation,
     'populate[series]': 'true',
     'populate[modifications][fields]': 'title',
-    'populate[engines][fields]': 'index,displacement',
   });
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_API_URL}/api/generations?${metaSearchParams.toString()}`,
     { cache: 'no-store' }
   );
+  if (!res.ok) throw new Error(`Generation metadata request failed (${res.status})`);
   const data = await res.json();
   const gen = data.data?.[0];
 
@@ -74,14 +74,13 @@ export async function generateMetadata({ params }) {
   const years = gen.production_start
     ? `${gen.production_start.substring(0, 4)}–${gen.production_end?.substring(0, 4) || 'н.в.'}`
     : '';
-  const enginesCount = gen.engines?.length || 0;
   const modsCount = gen.modifications?.length || 0;
 
   let description;
   if (lang === 'ru') {
-    description = `BMW ${gen.title} (${gen.series?.title || 'серия'}) — технические характеристики, обзор поколения, доступные двигатели (${enginesCount} шт.) и модификации (${modsCount} шт.). Годы выпуска: ${years}.`;
+    description = `BMW ${gen.title} (${gen.series?.title || 'серия'}) — технические характеристики, обзор поколения, доступные двигатели и модификации (${modsCount} шт.). Годы выпуска: ${years}.`;
   } else {
-    description = `BMW ${gen.title} (${gen.series?.title || 'Series'}) — specifications, overview, available engines (${enginesCount}) and modifications (${modsCount}). Production years: ${years}.`;
+    description = `BMW ${gen.title} (${gen.series?.title || 'Series'}) — specifications, overview, available engines and modifications (${modsCount}). Production years: ${years}.`;
   }
   description = description.substring(0, 160);
 
@@ -120,9 +119,8 @@ export default async function GenerationPage({ params }) {
   searchParams.set('locale', lang);
   searchParams.set('filters[slug][$eq]', generation);
   searchParams.set('populate[series]', 'true');
-  searchParams.set('populate[modifications][populate][engines]', 'true');
-  searchParams.set('populate[engines][populate][engine_family]', 'true');
-  searchParams.set('populate[special_versions][populate][engine]', 'true');
+  searchParams.set('populate[modifications]', 'true');
+  searchParams.set('populate[special_versions][populate][special_version_category]', 'true');
   searchParams.set('populate[articles]', 'true');
   searchParams.set('populate[image]', 'true');
 
@@ -160,27 +158,42 @@ export default async function GenerationPage({ params }) {
     );
   }
 
-  // Загрузка кодов моделей
-  let modelCodes = [];
-  try {
-    let page = 1;
-    let allCodes = [];
-    while (true) {
-      const codesRes = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/model-codes?filters[generation][documentId][$eq]=${gen.documentId}&populate=*&pagination[pageSize]=100&pagination[page]=${page}`,
-        { cache: 'no-store' }
-      );
-      const codesData = await codesRes.json();
-      const pageData = codesData.data || [];
-      allCodes = allCodes.concat(pageData);
-      if (pageData.length < 100) break;
-      page++;
-    }
-    modelCodes = allCodes.sort((a, b) => (a.id || 0) - (b.id || 0));
-  } catch (e) {
-    console.error('Failed to fetch model codes', e);
-  }
+  const codeParams = new URLSearchParams({
+    'filters[generation][documentId][$eq]': gen.documentId,
+    'populate[body][fields][0]': 'title',
+    'populate[market][fields][0]': 'title',
+    'populate[modification][fields][0]': 'title',
+    'populate[engine_versions][fields][0]': 'power_hp',
+    'populate[engine_versions][populate][engine][fields][0]': 'title',
+    'populate[engine_versions][populate][engine][fields][1]': 'displacement_cc',
+    'pagination[pageSize]': '100',
+    sort: 'id',
+  });
+  const familyFields = ['title', 'slug', 'configuration', 'cylinder_count', 'fuel_type', 'layout', 'production_start', 'production_end'];
+  familyFields.forEach((field, index) => {
+    codeParams.set(`populate[engine_versions][populate][engine][populate][engine_family][fields][${index}]`, field);
+  });
 
+  const modelCodes = [];
+  let page = 1;
+  let pageCount;
+  do {
+    codeParams.set('pagination[page]', String(page));
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/model-codes?${codeParams}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Model codes request failed on page ${page} (${response.status})`);
+    const result = await response.json();
+    modelCodes.push(...result.data);
+    pageCount = result.meta.pagination.pageCount;
+    page++;
+  } while (page <= pageCount);
+
+  const enginesById = new Map();
+  for (const code of modelCodes) {
+    for (const { engine } of code.engine_versions || []) {
+      if (engine) enginesById.set(engine.documentId, engine);
+    }
+  }
+  const engines = [...enginesById.values()];
   const startYear = gen.production_start?.substring(0, 4) || '...';
   const endYear = gen.production_end?.substring(0, 4) || '...';
   const parentSeries = gen.series;
@@ -197,12 +210,12 @@ export default async function GenerationPage({ params }) {
     model: parentSeries?.title,
     productionDate: startYear,
     vehicleModelDate: startYear,
-    ...(gen.engines?.length > 0 && {
-      vehicleEngine: {
+    ...(engines.length > 0 && {
+      vehicleEngine: engines.map(engine => ({
         '@type': 'EngineSpecification',
-        name: gen.engines[0].index,
-        engineDisplacement: `${gen.engines[0].displacement} cc`,
-      },
+        name: engine.title,
+        ...(engine.displacement_cc && { engineDisplacement: `${engine.displacement_cc} cc` }),
+      })),
     }),
   };
 
@@ -278,6 +291,7 @@ export default async function GenerationPage({ params }) {
         <Tabs
           lang={lang}
           gen={gen}
+          engines={engines}
           modifications={gen.modifications || []}
           specialVersions={gen.special_versions || []}
           modelCodes={modelCodes}
