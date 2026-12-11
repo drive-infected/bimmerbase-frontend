@@ -36,11 +36,11 @@ export default function SpecialVersionCategoryPage() {
         svUrl.searchParams.set('filters[series][slug][$eq]', seriesFilter);
       }
       svUrl.searchParams.set('populate[generation][populate][series]', 'true');
-      svUrl.searchParams.set('populate[engine]', 'true');
       svUrl.searchParams.set('populate[series]', 'true');
       svUrl.searchParams.set('sort', 'title');
 
       const svRes = await fetch(svUrl.toString(), { cache: 'no-store' });
+      if (!svRes.ok) throw new Error((lang === 'ru' ? 'Не удалось загрузить спецверсии' : 'Could not load special versions') + ' (' + svRes.status + ')');
       const svData = await svRes.json();
       setSpecialVersions(svData.data || []);
 
@@ -49,6 +49,7 @@ export default function SpecialVersionCategoryPage() {
       allSvUrl.searchParams.set('filters[special_version_category][slug][$eq]', category);
       allSvUrl.searchParams.set('populate[series]', 'true');
       const allRes = await fetch(allSvUrl.toString(), { cache: 'no-store' });
+      if (!allRes.ok) throw new Error((lang === 'ru' ? 'Не удалось загрузить спецверсии' : 'Could not load special versions') + ' (' + allRes.status + ')');
       const allData = await allRes.json();
       const allVersions = allData.data || [];
       const seriesMap = new Map();

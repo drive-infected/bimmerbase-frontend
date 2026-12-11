@@ -23,7 +23,9 @@ export function middleware(request) {
     return NextResponse.redirect(newUrl);
   }
 
-  return NextResponse.next();
+  const headers = new Headers(request.headers);
+  headers.set('x-bimmerbase-locale', pathname.split('/')[1]);
+  return NextResponse.next({ request: { headers } });
 }
 
 export const config = {

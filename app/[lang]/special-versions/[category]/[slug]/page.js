@@ -9,9 +9,10 @@ export async function generateMetadata({ params }) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://bimmerbase.ru';
 
   const metaRes = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/special-versions?locale=${lang}&filters[slug][$eq]=${slug}&filters[special_version_category][slug][$eq]=${category}&populate=special_version_category&populate=generation&populate=engine&populate[image]=true`,
+    `${process.env.NEXT_PUBLIC_API_URL}/api/special-versions?locale=${lang}&filters[slug][$eq]=${slug}&filters[special_version_category][slug][$eq]=${category}&populate[0]=special_version_category&populate[1]=generation`,
     { cache: 'no-store' }
   );
+  if (!metaRes.ok) throw new Error(`Special version metadata request failed (${metaRes.status})`);
   const metaData = await metaRes.json();
   const sv = metaData.data?.[0];
 
@@ -77,7 +78,6 @@ export default async function SpecialVersionPage({ params }) {
   searchParams.set('filters[slug][$eq]', slug);
   searchParams.set('filters[special_version_category][slug][$eq]', category);
   searchParams.set('populate[generation][populate][series]', 'true');
-  searchParams.set('populate[engine][populate][engine_family]', 'true');
   searchParams.set('populate[articles]', 'true');
   searchParams.set('populate[base_options]', 'true');
   searchParams.set('populate[special_version_category]', 'true');
@@ -134,13 +134,6 @@ export default async function SpecialVersionPage({ params }) {
     brand: { '@type': 'Brand', name: 'BMW' },
     model: sv.generation?.series?.title || sv.title,
     vehicleModelDate: sv.production_start?.substring(0, 4),
-    ...(sv.engine && {
-      vehicleEngine: {
-        '@type': 'EngineSpecification',
-        name: sv.engine.index,
-        engineDisplacement: `${sv.engine.displacement} cc`,
-      },
-    }),
   };
 
   const breadcrumbSchema = {
