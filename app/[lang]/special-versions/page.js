@@ -37,6 +37,7 @@ export default async function SpecialVersionsPage({ params }) {
     `${process.env.NEXT_PUBLIC_API_URL}/api/special-version-categories?locale=${lang}&populate=image&sort=title`,
     { cache: 'no-store' }
   );
+  if (!res.ok) throw new Error(`Special version categories request failed (${res.status})`);
   const data = await res.json();
   const categories = data.data || [];
 
